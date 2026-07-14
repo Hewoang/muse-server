@@ -1,0 +1,151 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.muse.musicserver.mapper.AlbumMapper">
+
+    <resultMap id="AlbumVOResultMap" type="com.muse.musicserver.vo.AlbumVO">
+        <id column="album_id" property="id"/>
+        <result column="album_title" property="title"/>
+        <result column="artist_names" property="artist"/>
+        <result column="album_cover" property="cover"/>
+        <result column="album_description" property="description"/>
+        <result column="song_cover" property="songCover"/>
+        <result column="song_count" property="count"/>
+    </resultMap>
+
+    <!-- 随机查询指定数量的专辑（包含歌手信息和首首歌封面） -->
+    <select id="selectRandomAlbums" resultMap="AlbumVOResultMap">
+        SELECT
+          a.id AS album_id,
+          a.title AS album_title,
+          (
+            SELECT
+              GROUP_CONCAT(DISTINCT ar.`name` ORDER BY ar.`name` SEPARATOR '、')
+            FROM
+              song s
+              JOIN artist_song asg ON s.id = asg.songid
+              JOIN artist ar ON asg.artistid = ar.id
+            WHERE
+              s.albumid = a.id
+          ) AS artist_names,
+          a.cover AS album_cover,
+          (
+            SELECT s.cover
+            FROM song s
+            WHERE s.albumid = a.id
+            ORDER BY s.id
+            LIMIT 1
+          ) AS song_cover
+        FROM
+          albums a
+        ORDER BY
+          RAND()
+        LIMIT #{limit}
+    </select>
+
+    <!-- 根据ID查询专辑（包含歌手信息） -->
+    <select id="selectAlbumById" resultMap="AlbumVOResultMap">
+        SELECT
+          a.id AS album_id,
+          a.title AS album_title,
+          a.cover AS album_cover,
+          a.description AS album_description,
+          (
+            SELECT
+              GROUP_CONCAT(DISTINCT ar.`name` ORDER BY ar.`name` SEPARATOR '、')
+            FROM
+              song s
+              JOIN artist_song asg ON s.id = asg.songid
+              JOIN artist ar ON asg.artistid = ar.id
+            WHERE
+              s.albumid = a.id
+          ) AS artist_names,
+          (
+              SELECT s.cover
+              FROM song s
+              WHERE s.albumid = a.id
+              ORDER BY s.id
+              LIMIT 1
+            ) AS song_cover
+        FROM
+          albums a
+        WHERE
+          a.id = #{id}
+    </select>
+
+    <!-- 分页查询专辑（包含歌曲数量、歌手信息和首首歌封面） -->
+    <select id="selectPageAndCount" resultMap="AlbumVOResultMap">
+        SELECT
+            a.id AS album_id,
+            a.title AS album_title,
+            a.cover AS album_cover,
+            a.description AS album_description,
+            IFNULL(
+                (
+                    SELECT
+                        GROUP_CONCAT(DISTINCT ar.`name` ORDER BY ar.`name` SEPARATOR '、')
+                    FROM
+                        song s
+                        JOIN artist_song asg ON s.id = asg.songid
+                        JOIN artist ar ON asg.artistid = ar.id
+                    WHERE
+                        s.albumid = a.id
+                ),
+                '未知歌手'
+            ) AS artist_names,
+            IFNULL(
+                (SELECT COUNT(*) FROM song s WHERE s.albumid = a.id),
+                0
+            ) AS song_count,
+            (
+                    SELECT s.cover
+                    FROM song s
+                    WHERE s.albumid = a.id
+                    ORDER BY s.id
+                    LIMIT 1
+            ) AS song_cover
+        FROM
+            albums a
+        <where>
+            <if test="albumName != null and albumName != ''">
+                a.title LIKE CONCAT('%', #{albumName}, '%')
+            </if>
+        </where>
+        ORDER BY
+            a.id
+    </select>
+
+    <!-- 根据歌手ID查询专辑列表 -->
+    <select id="selectBySingerId" resultMap="AlbumVOResultMap">
+        SELECT
+          a.id AS album_id,
+          a.title AS album_title,
+          a.cover AS album_cover,
+          a.description AS album_description,
+          (
+            SELECT
+              GROUP_CONCAT(DISTINCT ar.`name` ORDER BY ar.`name` SEPARATOR '、')
+            FROM
+              song s
+              JOIN artist_song asg ON s.id = asg.songid
+              JOIN artist ar ON asg.artistid = ar.id
+            WHERE
+              s.albumid = a.id
+          ) AS artist_names,
+          (
+            SELECT s.cover
+            FROM song s
+            WHERE s.albumid = a.id
+            ORDER BY s.id
+            LIMIT 1
+          ) AS song_cover
+        FROM
+          albums a
+        WHERE EXISTS (
+            SELECT 1 FROM song s
+            JOIN artist_song asg ON asg.songid = s.id
+            WHERE s.albumid = a.id AND asg.artistid = #{singerId}
+        )
+        ORDER BY a.id
+    </select>
+
+</mapper>

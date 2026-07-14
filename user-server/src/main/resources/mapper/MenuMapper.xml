@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.muse.userserver.mapper.MenuMapper">
+    <resultMap id="MenuWithRolesMap" type="com.muse.commonbase.domain.Menu">
+        <id column="menuid" property="menuId"/>
+        <result column="parentid" property="parentId"/>
+        <result column="name" property="name"/>
+        <result column="path" property="path"/>
+        <result column="perms" property="perms"/>
+        <result column="icon" property="icon"/>
+        <result column="type" property="type"/>
+        <result column="roleids" property="roleids"/>
+        <result column="roles" property="roles"/>
+    </resultMap>
+
+    <select id="selectMenuByUserId" resultType="com.muse.commonbase.domain.Menu">
+        SELECT
+            t1.*
+        FROM
+            `menu` t1
+                JOIN role_perm t2
+                JOIN user_roles t3 ON ( t1.menuid = t2.menuid AND t2.roleid = t3.roleid )
+        WHERE
+            t3.userid = #{userId}
+    </select>
+
+    <select id="selectAllMenusWithRoles" resultMap="MenuWithRolesMap">
+        SELECT
+            m.menuid,
+            m.parentid,
+            m.`name`,
+            m.path,
+            m.perms,
+            m.icon,
+            m.type,
+            GROUP_CONCAT( r.roleid ORDER BY r.roleid SEPARATOR ', ' ) AS roleids,
+            GROUP_CONCAT( r.`name` ORDER BY r.roleid SEPARATOR ', ' ) AS roles
+        FROM menu m
+        LEFT JOIN role_perm rp ON m.menuid = rp.menuid
+        LEFT JOIN roles r ON rp.roleid = r.roleid
+        GROUP BY m.menuid, m.parentid, m.`name`, m.path, m.perms, m.icon, m.type
+    </select>
+
+    <delete id="deleteRolePermByMenuId">
+        DELETE FROM role_perm WHERE menuid = #{menuId}
+    </delete>
+
+    <insert id="insertRolePerm">
+        INSERT INTO role_perm (roleid, menuid) VALUES (#{roleId}, #{menuId})
+    </insert>
+</mapper>

@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.muse.authserver.mapper.UserMapper">
+    <select id="selectPermsById" resultType="string">
+        SELECT
+            t1.perms
+        FROM
+            `menu` t1
+                JOIN role_perm t2
+                JOIN user_roles t3 ON ( t1.menuid = t2.menuid AND t2.roleid = t3.roleid )
+        WHERE
+            t3.userid = #{userId}
+    </select>
+
+    <select id="selectRoleById" resultType="string">
+        SELECT
+            r.`name`
+        FROM
+            roles r
+                JOIN user_roles ur ON r.roleid = ur.roleid
+        WHERE
+            ur.userid = #{userId}
+    </select>
+
+    <select id="selectRoleIdByName" resultType="integer">
+        SELECT
+            roleid
+        FROM
+            roles
+        WHERE
+            `name` = #{roleName}
+    </select>
+</mapper>

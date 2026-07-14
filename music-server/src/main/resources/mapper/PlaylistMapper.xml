@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.muse.musicserver.mapper.PlaylistMapper">
+
+    <!-- 分页查询歌单列表（包含创建者用户名） -->
+    <select id="selectPlaylistWithUserName" resultType="com.muse.musicserver.entity.Playlist">
+        SELECT
+            p.id,
+            p.title,
+            p.cover,
+            p.description,
+            p.userid,
+            u.username AS userName,
+            p.status,
+            p.`create`,
+            p.`update`
+        FROM playlist p
+        LEFT JOIN user u ON p.userid = u.userid
+        ORDER BY p.`create` DESC
+    </select>
+
+</mapper>

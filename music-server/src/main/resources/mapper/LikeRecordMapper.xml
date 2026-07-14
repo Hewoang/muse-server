@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.muse.musicserver.mapper.LikeRecordMapper">
+
+    <resultMap id="LikedSongResultMap" type="com.muse.musicserver.vo.SongVO">
+        <id column="song_id" property="id"/>
+        <result column="song_name" property="name"/>
+        <result column="album_name" property="album"/>
+        <result column="duration" property="duration"/>
+        <result column="lyrics" property="lyrics"/>
+        <result column="cover" property="cover"/>
+        <result column="audio" property="audio"/>
+        <result column="releasetime" property="releaseTime"/>
+        <result column="artist_names" property="artist"/>
+        <result column="genre_names" property="genre"/>
+        <result column="is_liked" property="isLiked"/>
+    </resultMap>
+
+    <resultMap id="LikedPlaylistResultMap" type="com.muse.musicserver.entity.Playlist">
+        <id column="playlist_id" property="id"/>
+        <result column="title" property="title"/>
+        <result column="cover" property="cover"/>
+        <result column="description" property="description"/>
+        <result column="userid" property="userId"/>
+        <result column="status" property="status"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_time" property="updateTime"/>
+        <result column="is_liked" property="isLiked"/>
+    </resultMap>
+
+    <select id="getUserLikedSongs" resultMap="LikedSongResultMap">
+        SELECT
+          s.id AS song_id,
+          s.`name` AS song_name,
+          s.duration AS duration,
+          al.title AS album_name,
+          s.lyrics,
+          s.cover,
+          s.audio,
+          s.releasetime,
+          (
+            SELECT
+              GROUP_CONCAT( DISTINCT a.`name` ORDER BY a.`name` SEPARATOR '、' ) 
+            FROM
+              artist_song ss
+              JOIN artist a ON ss.artistid = a.id 
+            WHERE
+              ss.songid = s.id 
+          ) AS artist_names,
+          (
+            SELECT
+              GROUP_CONCAT( DISTINCT g.`name` ORDER BY g.`name` SEPARATOR '、' ) 
+            FROM
+              song_genre sg
+              JOIN genres g ON sg.genreid = g.id 
+            WHERE
+              sg.songid = s.id 
+          ) AS genre_names,
+          CASE
+              WHEN lr.id IS NOT NULL THEN 1
+              ELSE 0
+          END AS is_liked
+        FROM
+          song s
+          LEFT JOIN albums al ON s.albumid = al.id
+          INNER JOIN like_record lr ON lr.targetid = s.id AND lr.userid = #{userId} AND lr.type = #{type} AND lr.status = 1
+        ORDER BY
+          lr.`create` DESC
+    </select>
+
+    <!-- 获取用户点赞的歌单列表 -->
+    <select id="getUserLikedPlaylists" resultMap="LikedPlaylistResultMap">
+        SELECT
+            p.id AS playlist_id,
+            p.title,
+            p.cover,
+            p.description,
+            p.userid,
+            p.status,
+            p.`create` AS create_time,
+            p.`update` AS update_time,
+            CASE
+                WHEN lr.id IS NOT NULL THEN 1
+                ELSE 0
+            END AS is_liked
+        FROM
+            playlist p
+            INNER JOIN like_record lr ON lr.targetid = p.id AND lr.userid = #{userId} AND lr.type = 1 AND lr.status = 1
+        ORDER BY
+            lr.`create` DESC
+    </select>
+
+</mapper>

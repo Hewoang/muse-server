@@ -1,0 +1,24 @@
+server:
+  port: 9092
+spring:
+  application:
+    name: music-server
+  cloud:
+    nacos:
+      server-addr: 192.168.94.167:8848
+      username: nacos
+      password: nacos
+      discovery:
+        service: ${spring.application.name}
+      config:
+        file-extension: yml
+  config:
+    import:
+      - nacos:mysqlConfig.yml
+      - nacos:redisConfig.yml
+      - nacos:minioConfig.yml
+      - nacos:elasticsearchConfig.yml
+  servlet:
+    multipart:
+      max-file-size: 100MB
+      max-request-size: 100MB

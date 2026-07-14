@@ -1,0 +1,54 @@
+server:
+  port: 80
+spring:
+  application:
+    name: gateway-server
+  cloud:
+    nacos:
+      server-addr: 192.168.94.167:8848
+      username: nacos
+      password: nacos
+      discovery:
+        service: ${spring.application.name}
+      config:
+        file-extension: yml
+        import-check:
+          enabled: false
+    gateway:
+      discovery:
+        locator:
+          enabled: true
+      routes:
+          - id: auth-server
+            uri: lb://auth-server
+            predicates:
+              - Path=/sys/**,/login/**,/oauth2/**
+          - id: user-server
+            uri: lb://user-server
+            predicates:
+                - Path=/user/**
+          - id: music-server
+            uri: lb://music-server
+            predicates:
+              - Path=/album/**,/genres/**,/like/**,/singer/**,/song/**,/playlist/**,/search/**,/stats/**,/upload/**
+          - id: recommend-server
+            uri: lb://recommend-server
+            predicates:
+              - Path=/recommend/**
+  config:
+    import:
+      - nacos:mysqlConfig.yml
+      - nacos:redisConfig.yml
+auth:
+  whitelist:
+    paths:
+      - /sys/login
+      - /user/register
+      - /user/sendRegCode
+      - /user/sendResetCode
+      - /user/resetPassword
+      - /sys/logout
+      - /sys/refresh
+      - /sys/oauth/exchange
+      - /login/oauth2/code/**
+      - /oauth2/authorization/**

@@ -1,0 +1,263 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.muse.musicserver.mapper.SongMapper">
+
+    <!-- SongVO ResultMap -->
+    <resultMap id="SongVOMap" type="com.muse.musicserver.vo.SongVO">
+        <id property="id" column="song_id"/>
+        <result property="name" column="song_name"/>
+        <result property="album" column="album_name"/>
+        <result property="lyrics" column="lyrics"/>
+        <result property="duration" column="duration"/>
+        <result property="cover" column="cover"/>
+        <result property="audio" column="audio"/>
+        <result property="releaseTime" column="releasetime"/>
+        <result property="artist" column="artist_names"/>
+        <result property="genre" column="genre_names"/>
+        <result property="isLiked" column="is_liked"/>
+    </resultMap>
+
+
+    <!-- 分页查询歌曲列表（包含歌手、曲风信息） -->
+    <select id="selectSongVOPage" resultMap="SongVOMap">
+        SELECT
+            s.id AS song_id,
+            s.`name` AS song_name,
+            s.duration AS duration,
+            al.title AS album_name,
+            s.lyrics,
+            s.cover,
+            s.audio,
+            s.releasetime,
+            (
+                SELECT GROUP_CONCAT(DISTINCT a.`name` ORDER BY a.`name` SEPARATOR ',')
+                FROM artist_song ss
+                JOIN artist a ON ss.artistid = a.id
+                WHERE ss.songid = s.id
+                <if test="query.artist != null and query.artist != ''">
+                    AND a.`name` LIKE CONCAT('%', #{query.artist}, '%')
+                </if>
+            ) AS artist_names,
+            (
+                SELECT GROUP_CONCAT(DISTINCT g.`name` ORDER BY g.`name` SEPARATOR ',')
+                FROM song_genre sg
+                JOIN genres g ON sg.genreid = g.id
+                WHERE sg.songid = s.id
+                <if test="query.genre != null and query.genre != ''">
+                    AND g.`name` LIKE CONCAT('%', #{query.genre}, '%')
+                </if>
+            ) AS genre_names
+        FROM song s
+        LEFT JOIN albums al ON s.albumid = al.id
+        <where>
+            <if test="query.songName != null and query.songName != ''">
+                AND s.`name` LIKE CONCAT('%', #{query.songName}, '%')
+            </if>
+            <if test="query.album != null and query.album != ''">
+                AND al.title LIKE CONCAT('%', #{query.album}, '%')
+            </if>
+            <if test="query.artist != null and query.artist != ''">
+                AND EXISTS (
+                    SELECT 1
+                    FROM artist_song ss
+                    JOIN artist a ON ss.artistid = a.id
+                    WHERE ss.songid = s.id
+                    AND a.`name` LIKE CONCAT('%', #{query.artist}, '%')
+                )
+            </if>
+            <if test="query.genre != null and query.genre != ''">
+                AND EXISTS (
+                    SELECT 1
+                    FROM song_genre sg
+                    JOIN genres g ON sg.genreid = g.id
+                    WHERE sg.songid = s.id
+                    AND g.`name` LIKE CONCAT('%', #{query.genre}, '%')
+                )
+            </if>
+        </where>
+        ORDER BY s.id DESC
+    </select>
+
+    <!-- 根据专辑ID查询歌曲列表 -->
+    <select id="selectByAlbumId" resultMap="SongVOMap">
+        SELECT
+            s.id AS song_id,
+            s.`name` AS song_name,
+            s.duration AS duration,
+            al.title AS album_name,
+            s.lyrics,
+            s.cover,
+            s.audio,
+            s.releasetime,
+            (
+                SELECT GROUP_CONCAT(DISTINCT a.`name` ORDER BY a.`name` SEPARATOR '、')
+                FROM artist_song ss
+                JOIN artist a ON ss.artistid = a.id
+                WHERE ss.songid = s.id
+            ) AS artist_names,
+            (
+                SELECT GROUP_CONCAT(DISTINCT g.`name` ORDER BY g.`name` SEPARATOR '、')
+                FROM song_genre sg
+                JOIN genres g ON sg.genreid = g.id
+                WHERE sg.songid = s.id
+            ) AS genre_names,
+            CASE
+                WHEN lr.id IS NOT NULL THEN 1
+                ELSE 0
+            END AS is_liked
+        FROM song s
+        LEFT JOIN albums al ON s.albumid = al.id
+        LEFT JOIN like_record lr ON lr.targetid = s.id
+            AND lr.userid = #{userId}
+            AND lr.type = 0
+            AND lr.status = 1
+        WHERE s.albumid = #{albumId}
+        ORDER BY s.id ASC
+    </select>
+
+    <select id="selectSongVOBatchIds" resultMap="SongVOMap">
+        SELECT
+        s.id AS song_id,
+        s.`name` AS song_name,
+        s.duration AS duration,
+        al.title AS album_name,
+        s.lyrics,
+        s.cover,
+        s.audio,
+        s.releasetime,
+        (
+        SELECT GROUP_CONCAT(DISTINCT a.`name` ORDER BY a.`name` SEPARATOR ',')
+        FROM artist_song ss
+        JOIN artist a ON ss.artistid = a.id
+        WHERE ss.songid = s.id
+        ) AS artist_names,
+        (
+        SELECT GROUP_CONCAT(DISTINCT g.`name` ORDER BY g.`name` SEPARATOR ',')
+        FROM song_genre sg
+        JOIN genres g ON sg.genreid = g.id
+        WHERE sg.songid = s.id
+        ) AS genre_names
+        FROM song s
+        LEFT JOIN albums al ON s.albumid = al.id
+        WHERE s.id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+        ORDER BY s.id
+    </select>
+
+    <!-- 根据歌单ID查询歌曲列表 -->
+    <select id="selectByPlaylistId" resultMap="SongVOMap">
+        SELECT
+            s.id AS song_id,
+            s.`name` AS song_name,
+            s.duration AS duration,
+            al.title AS album_name,
+            s.lyrics,
+            s.cover,
+            s.audio,
+            s.releasetime,
+            (
+                SELECT GROUP_CONCAT(DISTINCT a.`name` ORDER BY a.`name` SEPARATOR ',')
+                FROM artist_song ss
+                JOIN artist a ON ss.artistid = a.id
+                WHERE ss.songid = s.id
+            ) AS artist_names,
+            (
+                SELECT GROUP_CONCAT(DISTINCT g.`name` ORDER BY g.`name` SEPARATOR ',')
+                FROM song_genre sg
+                JOIN genres g ON sg.genreid = g.id
+                WHERE sg.songid = s.id
+            ) AS genre_names,
+            CASE
+                WHEN lr.id IS NOT NULL THEN 1
+                ELSE 0
+            END AS is_liked
+        FROM song s
+        LEFT JOIN albums al ON s.albumid = al.id
+        INNER JOIN playlist_song ps ON ps.songid = s.id
+        LEFT JOIN like_record lr ON lr.targetid = s.id
+            AND lr.userid = #{userId}
+            AND lr.type = 0
+            AND lr.status = 1
+        WHERE ps.playlistid = #{playlistId}
+        ORDER BY s.id DESC
+    </select>
+
+    <select id="selectRandSongPage" resultMap="SongVOMap">
+        SELECT
+            s.id AS song_id,
+            s.`name` AS song_name,
+            s.duration AS duration,
+            al.title AS album_name,
+            s.lyrics,
+            s.cover,
+            s.audio,
+            s.releasetime,
+            (
+                SELECT GROUP_CONCAT(DISTINCT a.`name` ORDER BY a.`name` SEPARATOR ',')
+                FROM artist_song ss
+                JOIN artist a ON ss.artistid = a.id
+                WHERE ss.songid = s.id
+            ) AS artist_names,
+            (
+                SELECT GROUP_CONCAT(DISTINCT g.`name` ORDER BY g.`name` SEPARATOR ',')
+                FROM song_genre sg
+                JOIN genres g ON sg.genreid = g.id
+                WHERE sg.songid = s.id
+            ) AS genre_names,
+            CASE 
+                WHEN lr.id IS NOT NULL THEN 1
+                ELSE 0
+            END AS is_liked
+        FROM song s
+        LEFT JOIN albums al ON s.albumid = al.id
+        LEFT JOIN like_record lr ON lr.targetid = s.id 
+            AND lr.userid = #{userId}
+            AND lr.type = 0  
+            AND lr.status = 1
+        ORDER BY RAND()
+    </select>
+
+    <!-- 根据歌手ID查询歌曲列表 -->
+    <select id="selectBySingerId" resultMap="SongVOMap">
+        SELECT
+            s.id AS song_id,
+            s.`name` AS song_name,
+            s.duration AS duration,
+            al.title AS album_name,
+            s.lyrics,
+            s.cover,
+            s.audio,
+            s.releasetime,
+            (
+                SELECT GROUP_CONCAT(DISTINCT a.`name` ORDER BY a.`name` SEPARATOR ',')
+                FROM artist_song ss
+                JOIN artist a ON ss.artistid = a.id
+                WHERE ss.songid = s.id
+            ) AS artist_names,
+            (
+                SELECT GROUP_CONCAT(DISTINCT g.`name` ORDER BY g.`name` SEPARATOR ',')
+                FROM song_genre sg
+                JOIN genres g ON sg.genreid = g.id
+                WHERE sg.songid = s.id
+            ) AS genre_names,
+            CASE
+                WHEN lr.id IS NOT NULL THEN 1
+                ELSE 0
+            END AS is_liked
+        FROM song s
+        LEFT JOIN albums al ON s.albumid = al.id
+        LEFT JOIN like_record lr ON lr.targetid = s.id
+            AND lr.userid = #{userId}
+            AND lr.type = 0
+            AND lr.status = 1
+        WHERE EXISTS (
+            SELECT 1 FROM artist_song asg
+            WHERE asg.songid = s.id AND asg.artistid = #{singerId}
+        )
+        ORDER BY s.id ASC
+    </select>
+
+
+</mapper>

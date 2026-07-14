@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.muse.recommendserver.mapper.SongMapper">
+
+    <select id="selectTopSongsByIds" resultType="java.lang.Long">
+        SELECT s.id
+        FROM song s
+        LEFT JOIN like_record lr ON s.id = lr.targetid
+        WHERE s.id NOT IN
+        <foreach item="id" collection="list" separator="," open="(" close=")">
+            #{id}
+        </foreach>
+        GROUP BY s.id
+        ORDER BY COUNT(lr.targetid) DESC
+        LIMIT #{limit}
+    </select>
+
+</mapper>

@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.muse.userserver.mapper.UserMapper">
+    <resultMap id="UserWithRoleResultMap" type="com.muse.userserver.dto.UserDTO">
+        <id column="userid" property="userId"/>
+        <result column="username" property="username"/>
+        <result column="e-mail" property="email"/>
+        <result column="monicker" property="monicker"/>
+        <result column="avatar" property="avatar"/>
+        <result column="create" property="createTime"/>
+        <result column="update" property="updateTime"/>
+        <result column="status" property="status"/>
+        <result column="role_name" property="role"/>
+    </resultMap>
+
+    <select id="selectUserAndRole" resultMap="UserWithRoleResultMap">
+        SELECT 
+            u.userid,
+            u.username,
+            u.`e-mail`,
+            u.monicker,
+            u.avatar,
+            u.`create`,
+            u.`update`,
+            u.status,
+            r.name as role_name
+        FROM user u
+        LEFT JOIN user_roles ur ON u.userid = ur.userid
+        LEFT JOIN roles r ON ur.roleid = r.roleid
+    </select>
+
+    <select id="selectUserAndRolePage" resultMap="UserWithRoleResultMap">
+        SELECT 
+            u.userid,
+            u.username,
+            u.`e-mail`,
+            u.monicker,
+            u.avatar,
+            u.`create`,
+            u.`update`,
+            u.status,
+            r.name as role_name
+        FROM user u
+        LEFT JOIN user_roles ur ON u.userid = ur.userid
+        LEFT JOIN roles r ON ur.roleid = r.roleid
+        <where>
+            <if test="keyword != null and keyword != ''">
+                u.username LIKE CONCAT('%', #{keyword}, '%')
+            </if>
+        </where>
+    </select>
+
+
+</mapper>

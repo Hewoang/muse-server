@@ -1,0 +1,19 @@
+server:
+  port: 9093
+spring:
+  application:
+    name: recommend-server
+  cloud:
+    nacos:
+      server-addr: 192.168.94.167:8848
+      username: nacos
+      password: nacos
+      discovery:
+        service: ${spring.application.name}
+      config:
+        file-extension: yml
+  config:
+    import:
+      - nacos:mysqlConfig.yml
+      - nacos:redisConfig.yml
+      - optional:nacos:minioConfig.yml
