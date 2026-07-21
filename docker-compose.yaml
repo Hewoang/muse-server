@@ -1,0 +1,126 @@
+
+networks:
+  es_net:
+    driver: bridge
+
+services:
+  mysql:
+    image: mysql:latest
+    container_name: mysql01
+    restart: unless-stopped
+    ports:
+      - "3306:3306"
+    environment:
+      MYSQL_ROOT_PASSWORD: "123456"
+    volumes:
+      - /usr/local/mysql/logs:/var/log/mysql
+      - /usr/local/mysql/data:/var/lib/mysql
+      - /usr/local/mysql/conf:/etc/mysql/conf.d
+    networks:
+      - es_net
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:latest
+    container_name: redis01
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    command: redis-server /etc/redis/redis.conf --appendonly yes
+    volumes:
+      - /usr/local/redis/data:/data
+      - /usr/local/redis/conf/redis.conf:/etc/redis/redis.conf
+
+  nacos:
+    image: nacos/nacos-server:v2.3.2
+    container_name: nacos
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    ports:
+      - "8848:8848"
+      - "9848:9848"
+      - "9849:9849"
+    environment:
+      MODE: standalone
+      SPRING_DATASOURCE_PLATFORM: mysql
+      MYSQL_SERVICE_HOST: mysql
+      MYSQL_SERVICE_PORT: "3306"
+      MYSQL_SERVICE_DB_NAME: nacos
+      MYSQL_SERVICE_USER: root
+      MYSQL_SERVICE_PASSWORD: "123456"
+      MYSQL_SERVICE_DB_PARAM: "characterEncoding=utf8&connectTimeout=1000&socketTimeout=3000&autoReconnect=true&useUnicode=true&useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true"
+      NACOS_AUTH_TOKEN: aUUydlUxcUwxeUQ5blQwcE82ZkY2aFM0bUY5blE1aVEwYQ==
+      NACOS_AUTH_IDENTITY_KEY: kale
+      NACOS_AUTH_IDENTITY_VALUE: kale
+      JVM_XMS: 256m
+      JVM_XMX: 256m
+    networks:
+      - es_net
+    volumes:
+      - /usr/local/nacos/logs:/home/nacos/logs
+      - /usr/local/nacos/data:/home/nacos/data
+
+  minio:
+    image: minio/minio:RELEASE.2025-04-22T22-12-26Z
+    container_name: minio
+    restart: unless-stopped
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    environment:
+      MINIO_ROOT_USER: minio
+      MINIO_ROOT_PASSWORD: "12345678"
+    volumes:
+      - /usr/local/minio/data:/data
+    command: server /data --console-address ":9001"
+
+  es:
+    image: elasticsearch:8.19.14
+    container_name: es
+    restart: unless-stopped
+    privileged: true
+    ports:
+      - "9200:9200"
+      - "9300:9300"
+    environment:
+      discovery.type: single-node
+      ES_JAVA_OPTS: "-Xms256m -Xmx256m"
+      ELASTIC_PASSWORD: "123456"
+    volumes:
+      - /usr/local/elasticsearch/config:/usr/share/elasticsearch/config
+      - /usr/local/elasticsearch/data:/usr/share/elasticsearch/data
+      - /usr/local/elasticsearch/plugins:/usr/share/elasticsearch/plugins
+    networks:
+      - es_net
+    healthcheck:
+      test: ["CMD-SHELL", "curl -s -u elastic:123456 http://localhost:9200 | grep -q 'You Know, for Search'"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+
+  kibana:
+    image: kibana:8.19.14
+    container_name: kibana
+    restart: unless-stopped
+    privileged: true
+    depends_on:
+      es:
+        condition: service_healthy
+    ports:
+      - "5601:5601"
+    environment:
+      ELASTICSEARCH_HOSTS: http://es:9200
+      ELASTICSEARCH_USERNAME: admin
+      ELASTICSEARCH_PASSWORD: "123456"
+      I18N_LOCALE: zh-CN
+    volumes:
+      - /usr/local/kibana/data:/usr/share/kibana/data
+      - /usr/local/kibana/config:/usr/share/kibana/config
+    networks:
+      - es_net
